@@ -240,18 +240,42 @@ This is how A12/A13 "no-signal bypass" works — rename/remove Preboot baseband 
 
 ---
 
+## Repository layout
+
+```
+README.md                     this file
+README.zh-CN.md               Chinese version
+docs/validation-layers.md     full six-layer reference (errors, keys, matrices)
+docs/negative-results.md      source-level review of two "A12+ bypass" claims
+scripts/lib/activation.py     shared helpers: session flow, certs, record builder
+scripts/probe_activation_layers.py   walk all six layers in one run
+scripts/service_surface.py    layer 1: enumerate services and commands
+scripts/extract_randomness.py layer 3: zero-burn randomness extraction
+scripts/record_matrix.py      layers 4-6: cert / structure / IMEI / baseband matrices
+scripts/session_oracle.py     layer 3: the superseded error-message oracle
+```
+
 ## Reproduction
 
-Requires a device that is paired with the host. Nothing here modifies device state beyond the standard 5-command activation protocol; the device remains `Unactivated`.
+Device identity is read from the environment, so nothing is hard-coded:
 
 ```bash
 pip install pymobiledevice3 cryptography requests
-export TARGET_UDID=...     # your device's lockdown UDID
-export TARGET_SERIAL=...   # your device's serial number
-python scripts/probe_activation_layers.py
+
+export TARGET_UDID=...      # lockdown UDID
+export TARGET_SERIAL=...    # serial number
+export TARGET_IMEI=...      # optional, only for the IMEI matrix
+
+python scripts/probe_activation_layers.py        # whole walkthrough
+python scripts/service_surface.py                # layer 1 only
+python scripts/extract_randomness.py             # layer 3, the useful one
+python scripts/record_matrix.py all              # layers 4-6 matrices
+python scripts/session_oracle.py                 # oracle, for comparison
 ```
 
-The script walks the six layers and prints the innermost error at each step, so you can see where a different device / OS build diverges.
+The scripts only use the five commands `mobileactivationd` exposes in the `Unactivated` state. They do not modify device state; the device stays `Unactivated` throughout.
+
+`record_matrix.py` opens a fresh session per case, because layer 3 permits exactly one submission per session. Running the full matrix therefore performs roughly twenty session handshakes against `albert.apple.com`.
 
 ---
 

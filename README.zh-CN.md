@@ -138,18 +138,42 @@ BasebandRequestInfo.BasebandActivationTicketVersion    = V2
 
 ---
 
+## 目录结构
+
+```
+README.md                    英文主文档
+README.zh-CN.md              本文件
+docs/validation-layers.md    六层完整参考（错误原文、键名、矩阵）
+docs/negative-results.md     两个「A12+ 绕过」项目的源码级核实
+scripts/lib/activation.py    公共库：会话流程、证书、记录构造
+scripts/probe_activation_layers.py  一次走完六层
+scripts/service_surface.py   第一层：服务与命令枚举
+scripts/extract_randomness.py 第三层：零消耗提取 randomness
+scripts/record_matrix.py     第四~六层：证书 / 结构 / IMEI / 基带矩阵
+scripts/session_oracle.py    第三层：已被取代的报错 oracle
+```
+
 ## 复现
 
-需要设备已与本机配对。脚本只用未激活态暴露的 5 条命令，不改设备状态，跑完设备仍是 `Unactivated`。
+设备标识从环境变量读取，仓库里不存任何标识：
 
 ```bash
 pip install pymobiledevice3 cryptography requests
-export TARGET_UDID=...
-export TARGET_SERIAL=...
-python scripts/probe_activation_layers.py
+
+export TARGET_UDID=...      # lockdown UDID
+export TARGET_SERIAL=...    # 序列号
+export TARGET_IMEI=...      # 可选，仅 IMEI 矩阵用
+
+python scripts/probe_activation_layers.py        # 六层全走
+python scripts/service_surface.py                # 仅第一层
+python scripts/extract_randomness.py             # 第三层，最有用的那个
+python scripts/record_matrix.py all              # 第四~六层矩阵
+python scripts/session_oracle.py                 # oracle，用于对照
 ```
 
-脚本会逐层走一遍并打印每层的最内层错误，方便对照你所持设备/系统版本在哪一层分叉。
+脚本只用未激活态暴露的 5 条命令，不改设备状态，跑完设备仍是 `Unactivated`。
+
+`record_matrix.py` 每个用例都会新开会话，因为第三层每会话只给一次提交机会。跑完整矩阵大约会对 `albert.apple.com` 做二十次会话握手。
 
 ---
 
